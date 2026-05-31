@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Absensi QR Code - SD</title>
+  <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/minified/html5-qrcode.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f0f4f8; color: #1e293b; }
+    
+    /* Login */
+    #loginScreen { position: fixed; inset: 0; background: linear-gradient(135deg, #3b82f6, #1d4ed8); display: flex; align-items: center; justify-content: center; z-index: 1000; }
+    #loginScreen.hidden { display: none; }
+    .login-box { background: white; padding: 32px; border-radius: 16px; width: 90%; max-width: 400px; box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.1); }
+    .login-title { text-align: center; font-size: 1.5rem; font-weight: 700; margin-bottom: 8px; color: #1e293b; }
+    .login-subtitle { text-align: center; color: #64748b; margin-bottom: 24px; font-size: 0.9rem; }
+    .form-group { margin-bottom: 16px; }
+    .form-group label { display: block; margin-bottom: 6px; font-weight: 500; font-size: 0.9rem; color: #475569; }
+    .form-group input { width: 100%; padding: 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 1rem; }
+    .form-group input:focus { outline: none; border-color: #3b82f6; }
+    .btn { width: 100%; padding: 12px; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 1rem; transition: all 0.2s; }
+    .btn-primary { background: #3b82f6; color: white; }
+    .btn-primary:hover { background: #2563eb; }
+    .btn-secondary { background: #64748b; color: white; }
+    .btn-success { background: #22c55e; color: white; }
+    .btn-danger { background: #ef4444; color: white; }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    
+    /* Main App */
+    #mainApp { display: none; max-width: 800px; margin: 0 auto; padding: 16px; }
+    #mainApp.active { display: block; }
+    
+    /* Header */
+    header { background: white; padding: 16px 20px; border-radius: 12px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 1px 3px rgb(0 0 0 / 0.1); }
+    .header-left h1 { font-size: 1.25rem; font-weight: 700; color: #1e293b; }
+    .header-left small { color: #64748b; font-size: 0.85rem; }
+    .header-right { display: flex; gap: 8px; }
+    .icon-btn { background: none; border: none; font-size: 1.5rem; cursor: pointer; padding: 8px; border-radius: 8px; transition: background 0.2s; }
+    .icon-btn:hover { background: #f1f5f9; }
+    
+    /* Filter Section */
+    .filter-section { background: white; padding: 16px; border-radius: 12px; margin-bottom: 16px; box-shadow: 0 1px 3px rgb(0 0 0 / 0.1); }
+    .filter-title { font-weight: 600; margin-bottom: 12px; color: #1e293b; display: flex; align-items: center; gap: 8px; }
+    .filter-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .filter-grid select { width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.95rem; background: white; }
+    .filter-grid select:focus { outline: none; border-color: #3b82f6; }
+    
+    /* Scanner */
+    .scanner-box { background: white; padding: 16px; border-radius: 12px; margin-bottom: 16px; box-shadow: 0 1px 3px rgb(0 0 0 / 0.1); }
+    #reader { border-radius: 8px; overflow: hidden; }
+    .status-box { margin-top: 12px; padding: 12px; background: #f8fafc; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; }
+    .status-text { font-weight: 500; color: #475569; }
+    .status-badge { padding: 4px 12px; border-radius: 20px; font-size: 0.8rem; font-weight: 600; background: #e2e8f0; color: #64748b; }
+    .status-badge.active { background: #22c55e; color: white; }
+    .status-badge.wait { background: #eab308; color: white; }
+    
+    /* Action Buttons */
+    .action-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
+    .action-buttons .btn { padding: 14px; font-size: 1rem; }
+    
+    /* Stats */
+    .stats { display: flex; justify-content: space-between; padding: 12px 16px; background: white; border-radius: 12px; box-shadow: 0 1px 3px rgb(0 0 0 / 0.1); }
+    .stat-item { text-align: center; }
+    .stat-value { font-size: 1.25rem; font-weight: 700; color: #3b82f6; }
+    .stat-label { font-size: 0.8rem; color: #64748b; }
+    
+    /* Modal */
+    .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 200; align-items: center; justify-content: center; padding: 16px; }
+    .modal.active { display: flex; }
+    .modal-content { background: white; border-radius: 16px; width: 100%; max-width: 500px; max-height: 90vh; overflow-y: auto; }
+    .modal-header { padding: 16px 20px; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; }
+    .modal-title { font-weight: 600; font-size: 1.1rem; }
+    .modal-close { background: none; border: none; font-size: 1.5rem; cursor: pointer; color: #64748b; }
+    .modal-body { padding: 20px; }
+    
+    /* Tabs */
+    .tabs { display: flex; gap: 4px; margin-bottom: 16px; background: #f1f5f9; padding: 4px; border-radius: 10px; }
+    .tab { flex: 1; padding: 10px; text-align: center; border-radius: 8px; cursor: pointer; font-weight: 500; font-size: 0.9rem; transition: all 0.2s; }
+    .tab.active { background: white; color: #3b82f6; box-shadow: 0 1px 2px rgb(0 0 0 / 0.1); }
+    
+    /* Student Form */
+    .student-form .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+    .student-form .form-group { margin-bottom: 12px; }
+    
+    /* Student List */
+    .student-list { max-height: 300px; overflow-y: auto; border: 1px solid #e2e8f0; border-radius: 8px; }
+    .student-item { padding: 12px; border-bottom: 1px solid #f1f5f9; display: flex; justify-content: space-between; align-items: center; }
+    .student-item:last-child { border-bottom: none; }
+    .student-info strong { display: block; color: #1e293b; }
+    .student-info small { color: #64748b; font-size: 0.85rem; }
+    .btn-sm { padding: 6px 12px; font-size: 0.85rem; border-radius: 6px; border: none; cursor: pointer; }
+    .btn-sm.primary { background: #3b82f6; color: white; }
+    .btn-sm.danger { background: #ef4444; color: white; }
+    
+    /* QR Preview */
+    #qrPreviewContainer { 
+      text-align: center; 
+      padding: 20px; 
+      background: #f8fafc; 
+      border-radius: 8px; 
+      margin: 16px 0; 
+      display: none;
+    }
+    #qrPreviewContainer.show { display: block; }
+    #qrcode { 
+      margin: 0 auto; 
+      display: inline-block;
+      padding: 10px;
+      background: white;
+      border-radius: 8px;
+      box-shadow: 0 4px 6px rgb(0 0 0 / 0.1);
+    }
+    #qrcode img, #qrcode canvas {
+      display: block;
+    }
+    .qr-info { 
+      margin-top: 12px; 
+      font-weight: 600; 
+      color: #1e293b; 
+      font-size: 0.95rem; 
+      line-height: 1.5; 
+    }
+    
+    /* Toast */
+    .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(100px); background: #1e293b; color: white; padding: 12px 24px; border-radius: 8px; z-index: 300; transition: transform 0.3s; font-weight: 500; }
+    .toast.show { transform: translateX(-50%) translateY(0); }
+    .toast.success { background: #22c55e; }
+    .toast.error { background: #ef4444; }
+    .toast.warn { background: #eab308; color: #1e293b; }
+    
+    .hidden { display: none !important; }
+    .text-center { text-align: center; }
+    .mt-2 { margin-top: 8px; }
+    .mb-2 { margin-bottom: 8px; }
+    .flex-1 { flex: 1; }
+  </style>
+</head>
+<body>
+
+  <!-- LOGIN -->
+  <div id="loginScreen">
+    <div class="login-box">
+      <div class="login-title">🔐 Absensi QR Code</div>
+      <div class="login-subtitle">Sekolah Dasar</div>
+      <form onsubmit="return false;">
+        <div class="form-group">
+          <label>Username</label>
+          <input type="text" id="loginUser" placeholder="admin" required>
+        </div>
+        <div class="form-group">
+          <label>Password</label>
+          <input type="password" id="loginPass" placeholder="admin123" required>
+        </div>
+        <button type="button" class="btn btn-primary" onclick="handleLogin()">Masuk</button>
+      </form>
+      <div class="text-center" style="margin-top: 16px; font-size: 0.85rem; color: #64748b;">
+        Demo: <b>admin</b> / <b>admin123</b>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN APP -->
+  <div id="mainApp">
+    <header>
+      <div class="header-left">
+        <h1>📱 Absensi QR Code</h1>
+        <small>Guru: <span id="currentGuru">ADMIN</span></small>
+      </div>
+      <div class="header-right">
+        <button class="icon-btn" onclick="openMenu()">⚙️</button>
+        <button class="icon-btn" onclick="handleLogout()">🚪</button>
+      </div>
+    </header>
+
+    <!-- FILTER KELAS & ROMBEL -->
+    <div class="filter-section">
+      <div class="filter-title">📚 Filter Kelas</div>
+      <div class="filter-grid">
+        <select id="filterKelas" onchange="applyFilter()">
+          <option value="">Semua Kelas</option>
+          <option value="1">Kelas 1</option>
+          <option value="2">Kelas 2</option>
+          <option value="3">Kelas 3</option>
+          <option value="4">Kelas 4</option>
+          <option value="5">Kelas 5</option>
+          <option value="6">Kelas 6</option>
+        </select>
+        <select id="filterRombel" onchange="applyFilter()">
+          <option value="">Semua Rombel</option>
+          <option value="A">Rombel A</option>
+          <option value="B">Rombel B</option>
+          <option value="C">Rombel C</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- SCANNER -->
+    <div class="scanner-box">
+      <div style="margin-bottom: 12px; font-weight: 500; color: #475569;">
+        📷 Arahkan kamera ke kartu QR siswa
+      </div>
+      <div id="reader"></div>
+      <div class="status-box">
+        <span class="status-text" id="statusText">Menunggu pemindaian...</span>
+        <span class="status-badge" id="statusBadge">IDLE</span>
+      </div>
+    </div>
+
+    <!-- ACTION BUTTONS -->
+    <div class="action-buttons">
+      <button class="btn btn-primary" onclick="syncData()">🔄 Sinkronisasi Data</button>
+      <button class="btn btn-success" onclick="openAddStudent()">➕ Tambah Siswa</button>
+    </div>
+
+    <!-- STATS -->
+    <div class="stats">
+      <div class="stat-item">
+        <div class="stat-value" id="queueCount">0</div>
+        <div class="stat-label">Antrian</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-value" id="todayCount">0</div>
+        <div class="stat-label">Hadir Hari Ini</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-value" id="connectionStatus">🟢</div>
+        <div class="stat-label">Online</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MENU MODAL -->
+  <div id="menuModal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div class="modal-title">⚙️ Menu</div>
+        <button class="modal-close" onclick="closeMenu()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="tabs">
+          <div class="tab active" onclick="switchTab('kelola')">📋 Kelola Siswa</div>
+          <div class="tab" onclick="switchTab('qr')">📱 Generate QR</div>
+        </div>
+        
+        <!-- Tab Kelola Siswa -->
+        <div id="tab-kelola">
+          <div style="margin-bottom: 12px; font-weight: 500;">Daftar Siswa:</div>
+          <div id="studentList" class="student-list"></div>
+          <button class="btn btn-danger mt-2" onclick="clearAllData()">🗑️ Hapus Semua Data</button>
+        </div>
+        
+        <!-- Tab Generate QR -->
+        <div id="tab-qr" class="hidden">
+          <div class="form-group">
+            <label>Pilih Siswa</label>
+            <select id="selectSiswaQR" style="width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.95rem;">
+              <option value="">-- Pilih Siswa --</option>
+            </select>
+          </div>
+          <div id="qrPreviewContainer">
+            <div id="qrcode"></div>
+            <div class="qr-info" id="qrInfo"></div>
+            <button class="btn btn-primary mt-2" onclick="downloadQR()" style="margin-top: 12px;">📥 Download QR Code</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ADD STUDENT MODAL -->
+  <div id="addStudentModal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div class="modal-title">➕ Tambah Siswa Baru</div>
+        <button class="modal-close" onclick="closeAddStudent()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <form class="student-form" onsubmit="return false;">
+          <div class="form-group">
+            <label>NISN *</label>
+            <input type="text" id="inputNisn" placeholder="Contoh: 0012345678" required>
+          </div>
+          <div class="form-group">
+            <label>Nama Lengkap *</label>
+            <input type="text" id="inputNama" placeholder="Contoh: Ahmad Fauzi" required>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Kelas *</label>
+              <select id="inputKelas" required>
+                <option value="">Pilih Kelas</option>
+                <option value="1">Kelas 1</option>
+                <option value="2">Kelas 2</option>
+                <option value="3">Kelas 3</option>
+                <option value="4">Kelas 4</option>
+                <option value="5">Kelas 5</option>
+                <option value="6">Kelas 6</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Rombel *</label>
+              <select id="inputRombel" required>
+                <option value="">Pilih Rombel</option>
+                <option value="A">A</option>
+                <option value="B">B</option>
+                <option value="C">C</option>
+              </select>
+            </div>
+          </div>
+          <div style="display: flex; gap: 8px; margin-top: 16px;">
+            <button type="button" class="btn btn-secondary flex-1" onclick="closeAddStudent()">Batal</button>
+            <button type="button" class="btn btn-primary flex-1" onclick="saveStudent()">Simpan</button>
+          </div>
+        </form>
+        <div id="afterSaveActions" class="hidden" style="margin-top: 16px; padding: 16px; background: #f0fdf4; border-radius: 8px; text-align: center;">
+          <div style="font-weight: 600; color: #166534; margin-bottom: 12px;">✅ Siswa Berhasil Ditambahkan!</div>
+          <div style="display: flex; gap: 8px;">
+            <button class="btn btn-secondary flex-1" onclick="closeAddStudent()">Tutup</button>
+            <button class="btn btn-primary flex-1" onclick="scanNewStudentQR()">📱 Scan QR</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toast" class="toast"></div>
+
+  <script>
+    // ==================== KONFIGURASI ====================
+    const CONFIG = {
+      users: { 'admin': 'admin123', 'guru1': 'guru123' },
+      gasEndpoint: 'https://script.google.com/macros/s/AKfycbz4AeNxl_NEFXewp3dxbHc6QEY4dIQySlrgKe7oMBGINPwy_vHjSf0eIMmaOoe-3Pfnlw/exec',
+      cooldown: 300000 // 5 menit
+    };
+
+    const DB = {
+      base: {
+        '0012345678': { nama: 'Ahmad Fauzi', kelas: '1', rombel: 'A' },
+        '0098765432': { nama: 'Siti Aminah', kelas: '2', rombel: 'B' }
+      }
+    };
+
+    let queue = JSON.parse(localStorage.getItem('att_queue') || '[]');
+    let cooldowns = JSON.parse(localStorage.getItem('att_cooldowns') || '{}');
+    let localStudents = JSON.parse(localStorage.getItem('att_students') || '{}');
+    let currentQRData = null;
+    let html5QrCode = null;
+    let qrCodeObj = null;
+
+    // ==================== UTILITIES ====================
+    const $ = id => document.getElementById(id);
+    const today = () => new Date().toISOString().slice(0,10);
+    
+    const showToast = (msg, type = 'info') => {
+      const t = $('toast');
+      t.textContent = msg;
+      t.className = `toast ${type} show`;
+      setTimeout(() => t.className = 'toast', 3000);
+    };
+
+    const updateStats = () => {
+      $('queueCount').textContent = queue.length;
+      const todayData = JSON.parse(localStorage.getItem('att_today') || '[]');
+      $('todayCount').textContent = todayData.filter(d => d.date === today()).length;
+      $('connectionStatus').textContent = navigator.onLine ? '🟢' : '🔴';
+    };
+
+    // ==================== AUTH ====================
+    function handleLogin() {
+      const user = $('loginUser').value.trim();
+      const pass = $('loginPass').value;
+      
+      if (CONFIG.users[user] === pass) {
+        localStorage.setItem('att_user', user);
+        $('loginScreen').classList.add('hidden');
+        $('mainApp').classList.add('active');
+        $('currentGuru').textContent = user.toUpperCase();
+        initApp();
+        showToast('✅ Login berhasil', 'success');
+      } else {
+        showToast('❌ Username atau password salah', 'error');
+      }
+    }
+
+    function handleLogout() {
+      localStorage.removeItem('att_user');
+      location.reload();
+    }
+
+    function checkAuth() {
+      const user = localStorage.getItem('att_user');
+      if (user && CONFIG.users[user]) {
+        $('loginScreen').classList.add('hidden');
+        $('mainApp').classList.add('active');
+        $('currentGuru').textContent = user.toUpperCase();
+        initApp();
+      }
+    }
+
+    // ==================== SCANNER ====================
+    function initScanner() {
+      if (typeof Html5Qrcode === 'undefined') {
+        setTimeout(initScanner, 500);
+        return;
+      }
+      
+      html5QrCode = new Html5Qrcode('reader');
+      html5QrCode.start(
+        { facingMode: 'environment' },
+        { fps: 10, qrbox: { width: 250, height: 250 } },
+        onScanSuccess
+      ).catch(err => console.log('Kamera:', err));
+    }
+
+    function onScanSuccess(nisn) {
+      nisn = nisn.trim();
+      const db = { ...DB.base, ...localStudents };
+      const student = db[nisn];
+      
+      if (!student) {
+        updateStatus('❌ NISN tidak terdaftar', 'wait');
+        return;
+      }
+      
+      if (checkCooldown(nisn)) {
+        updateStatus('⏱️ Sudah scan (tunggu 5 menit)', 'wait');
+        return;
+      }
+      
+      setCooldown(nisn);
+      const entry = {
+        nisn,
+        nama: student.nama,
+        kelas: student.kelas,
+        rombel: student.rombel,
+        waktu: new Date().toISOString()
+      };
+      
+      queue.push(entry);
+      localStorage.setItem('att_queue', JSON.stringify(queue));
+      
+      const todayData = JSON.parse(localStorage.getItem('att_today') || '[]');
+      todayData.push({ ...entry, date: today() });
+      localStorage.setItem('att_today', JSON.stringify(todayData));
+      
+      updateStatus(`✅ ${student.nama} (Kelas ${student.kelas}${student.rombel})`, 'success');
+      updateStats();
+      
+      if (navigator.vibrate) navigator.vibrate(50);
+    }
+
+    function checkCooldown(nisn) {
+      return (Date.now() - (cooldowns[nisn] || 0)) < CONFIG.cooldown;
+    }
+
+    function setCooldown(nisn) {
+      cooldowns[nisn] = Date.now();
+      localStorage.setItem('att_cooldowns', JSON.stringify(cooldowns));
+    }
+
+    function updateStatus(text, type) {
+      $('statusText').textContent = text;
+      const badge = $('statusBadge');
+      badge.textContent = type === 'success' ? 'SCAN' : 'WAIT';
+      badge.className = `status-badge ${type}`;
+      setTimeout(() => {
+        $('statusText').textContent = 'Menunggu pemindaian...';
+        badge.textContent = 'IDLE';
+        badge.className = 'status-badge';
+      }, 2500);
+    }
+
+    // ==================== STUDENT MANAGEMENT ====================
+    function openAddStudent() {
+      $('addStudentModal').classList.add('active');
+      $('afterSaveActions').classList.add('hidden');
+    }
+
+    function closeAddStudent() {
+      $('addStudentModal').classList.remove('active');
+      $('inputNisn').value = '';
+      $('inputNama').value = '';
+      $('inputKelas').value = '';
+      $('inputRombel').value = '';
+      currentQRData = null;
+    }
+
+    function saveStudent() {
+      const nisn = $('inputNisn').value.trim();
+      const nama = $('inputNama').value.trim();
+      const kelas = $('inputKelas').value;
+      const rombel = $('inputRombel').value;
+      
+      if (!nisn || !nama || !kelas || !rombel) {
+        showToast('⚠️ Semua field wajib diisi', 'warn');
+        return;
+      }
+      
+      const db = { ...DB.base, ...localStudents };
+      if (db[nisn]) {
+        showToast('⚠️ NISN sudah terdaftar', 'error');
+        return;
+      }
+      
+      localStudents[nisn] = { nama, kelas, rombel };
+      localStorage.setItem('att_students', JSON.stringify(localStudents));
+      
+      currentQRData = { nisn, nama, kelas, rombel };
+      $('afterSaveActions').classList.remove('hidden');
+      showToast('✅ Siswa berhasil ditambahkan', 'success');
+      renderStudentList();
+      updateStudentSelect();
+    }
+
+    function scanNewStudentQR() {
+      closeAddStudent();
+      showToast('📱 Silakan scan QR Code siswa yang baru ditambahkan', 'success');
+      setTimeout(() => {
+        const reader = $('reader');
+        reader.scrollIntoView({ behavior: 'smooth' });
+        reader.style.border = '3px solid #22c55e';
+        setTimeout(() => reader.style.border = '', 2000);
+      }, 500);
+    }
+
+    function renderStudentList() {
+      const list = $('studentList');
+      const db = { ...DB.base, ...localStudents };
+      const filterK = $('filterKelas').value;
+      const filterR = $('filterRombel').value;
+      
+      list.innerHTML = '';
+      let count = 0;
+      
+      Object.entries(db).forEach(([nisn, data]) => {
+        if (filterK && data.kelas !== filterK) return;
+        if (filterR && data.rombel !== filterR) return;
+        
+        count++;
+        const div = document.createElement('div');
+        div.className = 'student-item';
+        div.innerHTML = `
+          <div class="student-info">
+            <strong>${data.nama}</strong>
+            <small>NISN: ${nisn} • Kelas ${data.kelas}${data.rombel}</small>
+          </div>
+          ${localStudents[nisn] ? `<button class="btn-sm danger" onclick="deleteStudent('${nisn}')">Hapus</button>` : '<span style="font-size:0.8rem;color:#64748b">Default</span>'}
+        `;
+        list.appendChild(div);
+      });
+      
+      if (count === 0) {
+        list.innerHTML = '<div class="text-center" style="padding:20px;color:#64748b">Tidak ada data siswa</div>';
+      }
+    }
+
+    function deleteStudent(nisn) {
+      if (!confirm('Hapus siswa ini?')) return;
+      delete localStudents[nisn];
+      localStorage.setItem('att_students', JSON.stringify(localStudents));
+      renderStudentList();
+      updateStudentSelect();
+      showToast('🗑️ Siswa dihapus', 'success');
+    }
+
+    function clearAllData() {
+      if (!confirm('⚠️ Hapus SEMUA data lokal?')) return;
+      localStorage.removeItem('att_students');
+      localStorage.removeItem('att_queue');
+      localStorage.removeItem('att_cooldowns');
+      localStorage.removeItem('att_today');
+      localStudents = {};
+      queue = [];
+      cooldowns = {};
+      renderStudentList();
+      updateStudentSelect();
+      updateStats();
+      showToast('🗑️ Semua data dihapus', 'success');
+    }
+
+    function updateStudentSelect() {
+      const select = $('selectSiswaQR');
+      const db = { ...DB.base, ...localStudents };
+      
+      select.innerHTML = '<option value="">-- Pilih Siswa --</option>';
+      Object.entries(db).forEach(([nisn, data]) => {
+        const opt = document.createElement('option');
+        opt.value = nisn;
+        opt.textContent = `${data.nama} (Kelas ${data.kelas}${data.rombel})`;
+        select.appendChild(opt);
+      });
+      
+      // Tambahkan event listener
+      select.onchange = function() {
+        generateQR();
+      };
+    }
+
+    // ==================== QR GENERATE ====================
+    function generateQR() {
+      const select = $('selectSiswaQR');
+      const nisn = select.value;
+      const container = $('qrPreviewContainer');
+      
+      // Clear QR code lama
+      const qrDiv = $('qrcode');
+      qrDiv.innerHTML = '';
+      
+      if (!nisn) {
+        container.classList.remove('show');
+        currentQRData = null;
+        return;
+      }
+      
+      const db = { ...DB.base, ...localStudents };
+      const student = db[nisn];
+      
+      if (!student) {
+        showToast('❌ Data siswa tidak ditemukan', 'error');
+        container.classList.remove('show');
+        return;
+      }
+      
+      try {
+        // Generate QR Code menggunakan library QRCode.js
+        qrCodeObj = new QRCode(qrDiv, {
+          text: nisn,
+          width: 200,
+          height: 200,
+          colorDark: '#1e293b',
+          colorLight: '#ffffff',
+          correctLevel: QRCode.CorrectLevel.H
+        });
+        
+        // Tampilkan informasi siswa
+        $('qrInfo').innerHTML = `
+          <div style="font-weight: 700; font-size: 1.05rem; margin-bottom: 4px;">${student.nama}</div>
+          <div style="color: #64748b; font-size: 0.9rem;">NISN: ${nisn}</div>
+          <div style="color: #64748b; font-size: 0.9rem;">Kelas ${student.kelas}${student.rombel}</div>
+        `;
+        
+        // Tampilkan container
+        container.classList.add('show');
+        currentQRData = { nisn, nama: student.nama };
+        
+        // Scroll ke preview
+        setTimeout(() => {
+          container.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }, 100);
+        
+        showToast('✅ QR Code berhasil dibuat', 'success');
+      } catch (error) {
+        console.error('Error generate QR:', error);
+        showToast('❌ Gagal membuat QR Code: ' + error.message, 'error');
+        container.classList.remove('show');
+      }
+    }
+
+    function downloadQR() {
+      if (!currentQRData) {
+        showToast('⚠️ Generate QR code terlebih dahulu', 'warn');
+        return;
+      }
+      
+      const qrDiv = $('qrcode');
+      const img = qrDiv.querySelector('img');
+      const canvas = qrDiv.querySelector('canvas');
+      
+      if (img && img.src) {
+        // Jika ada image
+        const link = document.createElement('a');
+        link.href = img.src;
+        link.download = `QR_${currentQRData.nama.replace(/\s+/g, '_')}_${currentQRData.nisn}.png`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        showToast('📥 QR Code diunduh', 'success');
+      } else if (canvas) {
+        // Jika ada canvas
+        canvas.toBlob(blob => {
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.href = url;
+          link.download = `QR_${currentQRData.nama.replace(/\s+/g, '_')}_${currentQRData.nisn}.png`;
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+          URL.revokeObjectURL(url);
+          showToast('📥 QR Code diunduh', 'success');
+        }, 'image/png');
+      } else {
+        showToast('❌ QR Code tidak ditemukan', 'error');
+      }
+    }
+
+    // ==================== SYNC ====================
+    async function syncData() {
+      if (queue.length === 0) {
+        showToast('Tidak ada data untuk disinkronkan', 'info');
+        return;
+      }
+      
+      const btn = event.target;
+      const originalText = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = '⏳ Mengirim...';
+      
+      try {
+        const res = await fetch(CONFIG.gasEndpoint, {
+          method: 'POST',
+          body: JSON.stringify(queue),
+          headers: { 'Content-Type': 'text/plain' }
+        });
+        
+        const data = await res.json();
+        if (data.status === 'sukses') {
+          queue = [];
+          localStorage.setItem('att_queue', '[]');
+          updateStats();
+          showToast('✅ Sinkronisasi berhasil', 'success');
+        } else {
+          throw new Error(data.message);
+        }
+      } catch (err) {
+        showToast('❌ Gagal: ' + err.message, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = originalText;
+      }
+    }
+
+    // ==================== FILTER ====================
+    function applyFilter() {
+      renderStudentList();
+    }
+
+    // ==================== MENU ====================
+    function openMenu() {
+      renderStudentList();
+      updateStudentSelect();
+      $('menuModal').classList.add('active');
+    }
+
+    function closeMenu() {
+      $('menuModal').classList.remove('active');
+      $('qrPreviewContainer').classList.remove('show');
+      $('selectSiswaQR').value = '';
+      const qrDiv = $('qrcode');
+      if (qrDiv) qrDiv.innerHTML = '';
+    }
+
+    function switchTab(tab) {
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('[id^="tab-"]').forEach(d => d.classList.add('hidden'));
+      event.target.classList.add('active');
+      $(`tab-${tab}`).classList.remove('hidden');
+      
+      if (tab === 'qr') {
+        setTimeout(() => {
+          updateStudentSelect();
+        }, 100);
+      }
+    }
+
+    // ==================== INIT ====================
+    function initApp() {
+      initScanner();
+      updateStats();
+      
+      const lastReset = localStorage.getItem('att_lastReset');
+      if (lastReset !== today()) {
+        localStorage.setItem('att_cooldowns', '{}');
+        localStorage.setItem('att_lastReset', today());
+        cooldowns = {};
+      }
+    }
+
+    // Event Listeners
+    window.addEventListener('online', updateStats);
+    window.addEventListener('offline', updateStats);
+    $('menuModal').addEventListener('click', e => { if (e.target === $('menuModal')) closeMenu(); });
+    $('addStudentModal').addEventListener('click', e => { if (e.target === $('addStudentModal')) closeAddStudent(); });
+    $('loginPass').addEventListener('keypress', e => { if (e.key === 'Enter') handleLogin(); });
+
+    // Start
+    document.addEventListener('DOMContentLoaded', checkAuth);
+  </script>
+</body>
+</html>
